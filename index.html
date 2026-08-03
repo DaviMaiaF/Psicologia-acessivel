@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PsiCatálogo — Clínicas de psicologia e planos aceitos</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topo">
+    <div class="container topo-conteudo">
+      <a class="marca" href="#">
+        <span class="marca-icone">✦</span>
+        <span>Psi<strong>Catálogo</strong></span>
+      </a>
+      <nav class="topo-nav">
+        <a href="#lista">Clínicas</a>
+        <a href="#sobre">Sobre</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <h1>Encontre clínicas de psicologia que aceitam o seu plano</h1>
+      <p class="hero-sub">
+        Compare clínicas por cidade, convênio, abordagem e valor da consulta particular.
+      </p>
+      <div class="hero-stats" id="hero-stats"></div>
+    </div>
+  </section>
+
+  <main class="container" id="lista">
+    <section class="filtros" aria-label="Filtros de busca">
+      <div class="campo campo-busca">
+        <label for="busca">Buscar</label>
+        <input type="search" id="busca" placeholder="Nome da clínica, bairro ou cidade..." autocomplete="off" />
+      </div>
+
+      <div class="campo">
+        <label for="filtro-plano">Plano de saúde</label>
+        <select id="filtro-plano"></select>
+      </div>
+
+      <div class="campo">
+        <label for="filtro-cidade">Cidade</label>
+        <select id="filtro-cidade"></select>
+      </div>
+
+      <div class="campo">
+        <label for="filtro-abordagem">Abordagem</label>
+        <select id="filtro-abordagem"></select>
+      </div>
+
+      <div class="campo">
+        <label for="filtro-modalidade">Modalidade</label>
+        <select id="filtro-modalidade">
+          <option value="">Todas</option>
+          <option value="Presencial">Presencial</option>
+          <option value="Online">Online</option>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="ordenacao">Ordenar por</label>
+        <select id="ordenacao">
+          <option value="nota">Melhor avaliadas</option>
+          <option value="preco-asc">Menor preço</option>
+          <option value="preco-desc">Maior preço</option>
+          <option value="nome">Nome (A–Z)</option>
+        </select>
+      </div>
+
+      <button type="button" id="limpar" class="btn-limpar">Limpar filtros</button>
+    </section>
+
+    <div class="resultado-barra">
+      <p id="contador" class="contador"></p>
+    </div>
+
+    <div id="grade" class="grade"></div>
+
+    <p id="vazio" class="vazio" hidden>
+      Nenhuma clínica encontrada com esses filtros. Tente ampliar a busca.
+    </p>
+  </main>
+
+  <section class="sobre container" id="sobre">
+    <h2>Sobre este catálogo</h2>
+    <p>
+      Protótipo com <strong>dados fictícios</strong>, criado para validar a estrutura de
+      navegação e os filtros. Nenhuma das clínicas, telefones ou convênios listados é real.
+      Antes de agendar, confirme sempre a cobertura diretamente com a operadora do seu plano.
+    </p>
+  </section>
+
+  <footer class="rodape">
+    <div class="container">
+      <p>PsiCatálogo — protótipo de demonstração. Dados simulados.</p>
+    </div>
+  </footer>
+
+  <!-- Modal de detalhes -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal-fundo" data-fechar></div>
+    <div class="modal-caixa" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+      <button class="modal-fechar" type="button" data-fechar aria-label="Fechar">×</button>
+      <div id="modal-conteudo"></div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
