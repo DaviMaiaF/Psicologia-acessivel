@@ -1550,8 +1550,8 @@ const CLINICAS = [
     "uf": "DF",
     "telefone": "(61) 3322-0404",
     "email": "nadyr.rodrigues@hotmail.com",
-    "latitude": 15.786519,
-    "longitude": 47.858727,
+    "latitude": -15.786519,
+    "longitude": -47.858727,
     "turno": "Manhã e tarde",
     "planos": [
       "Caixa",
@@ -3197,7 +3197,7 @@ const CLINICAS = [
     "telefone": "(61) 3046-1672",
     "email": "ipdf.hd@gmail.com",
     "latitude": null,
-    "longitude": -48.0646,
+    "longitude": null,
     "turno": "Manhã e tarde",
     "planos": [
       "Medsenior"

@@ -182,6 +182,118 @@ body {
   color: var(--texto);
 }
 
+/* ---------- Mapa ---------- */
+.painel-mapa {
+  margin: 0.5rem 0 2.5rem;
+  background: var(--branco);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: 1rem 1rem 1.1rem;
+  box-shadow: var(--sombra);
+}
+
+.painel-mapa[hidden] { display: none; }
+
+.mapa-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.mapa-cabecalho .bloco-titulo { margin: 0; }
+
+.mapa-titulo {
+  margin: 0 0 0.15rem;
+  font-size: 1.15rem;
+  color: var(--azul-escuro);
+}
+
+/* Mapa dentro do modal */
+.mini-mapa-caixa { margin: 1rem 0 1.2rem; }
+
+#mini-mapa {
+  height: 220px;
+  border-radius: 9px;
+  border: 1px solid var(--borda);
+  z-index: 1;
+}
+
+.link-externo {
+  display: inline-block;
+  margin-top: 0.6rem;
+  font-size: 0.88rem;
+  color: var(--azul);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.link-externo:hover { text-decoration: underline; }
+
+.link-externo::after { content: " ↗"; }
+
+#mapa {
+  height: 420px;
+  border-radius: 9px;
+  border: 1px solid var(--borda);
+  z-index: 1; /* abaixo do cabeçalho fixo e do modal */
+}
+
+.painel-mapa.recolhido #mapa { display: none; }
+.painel-mapa.recolhido { padding-bottom: 1rem; }
+
+@media (max-width: 640px) {
+  #mapa { height: 300px; }
+}
+
+/* Balão do Leaflet */
+.leaflet-popup-content {
+  margin: 0.8rem 1rem;
+  font-family: inherit;
+  line-height: 1.45;
+}
+
+.leaflet-popup-content strong {
+  display: block;
+  color: var(--azul-escuro);
+  font-size: 0.98rem;
+}
+
+.popup-local,
+.popup-planos {
+  display: block;
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+}
+
+.popup-detalhes {
+  margin-top: 0.6rem;
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.35rem 0.75rem;
+  border: none;
+  border-radius: 7px;
+  background: var(--azul);
+  color: #fff;
+  cursor: pointer;
+}
+
+.popup-detalhes:hover { background: var(--azul-escuro); }
+
+.link-mapa {
+  font: inherit;
+  font-size: inherit;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--azul);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.link-mapa:hover { color: var(--azul-escuro); }
+
 /* ---------- Resultados ---------- */
 .resultado-barra { margin: 1.75rem 0 1rem; }
 

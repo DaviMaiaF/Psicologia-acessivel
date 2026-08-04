@@ -268,6 +268,34 @@ function bairroApresentavel(bruto) {
   return nomeApresentavel(bruto || "") || null;
 }
 
+// Território brasileiro, com folga. Serve para descartar coordenadas
+// digitadas errado no cadastro.
+const LIMITES_BR = { latMin: -34, latMax: 6, lonMin: -74, lonMax: -34 };
+
+function dentroDoBrasil(lat, lon) {
+  return (
+    lat >= LIMITES_BR.latMin &&
+    lat <= LIMITES_BR.latMax &&
+    lon >= LIMITES_BR.lonMin &&
+    lon <= LIMITES_BR.lonMax
+  );
+}
+
+/**
+ * Alguns registros do CNES vêm com o sinal trocado, o que jogaria a clínica no
+ * outro lado do mundo. Se a coordenada espelhada cair no Brasil, corrigimos;
+ * se nem assim fizer sentido, é melhor não ter ponto no mapa do que ter um errado.
+ */
+function coordenadasValidas(lat, lon) {
+  if (typeof lat !== "number" || typeof lon !== "number") return null;
+  if (lat === 0 && lon === 0) return null;
+  if (dentroDoBrasil(lat, lon)) return { lat, lon };
+  if (dentroDoBrasil(-Math.abs(lat), -Math.abs(lon))) {
+    return { lat: -Math.abs(lat), lon: -Math.abs(lon), corrigida: true };
+  }
+  return null;
+}
+
 /** "ATENDIMENTOS NOS TURNOS DA MANHA E A TARDE" -> "Manhã e tarde" */
 function turnoApresentavel(bruto) {
   const t = semAcento((bruto || "").toUpperCase());
@@ -397,6 +425,7 @@ async function principal() {
     return d;
   });
 
+  let corrigidas = 0;
   const registros = clinicas.map((clinica, i) => {
     const d = detalhes[i] || {};
     const numero = (d.numero_estabelecimento || "").trim();
@@ -405,6 +434,11 @@ async function principal() {
       semFormaJuridica(d.nome_razao_social || clinica.nome)
     );
     const fantasia = nomeApresentavel(d.nome_fantasia || "");
+    const coords = coordenadasValidas(
+      d.latitude_estabelecimento_decimo_grau,
+      d.longitude_estabelecimento_decimo_grau
+    );
+    if (coords && coords.corrigida) corrigidas++;
 
     // O nome fantasia do CNES costuma ser uma sigla ("Clinup", "IPA"). Quando
     // a razão social é mais descritiva, ela identifica melhor a clínica.
@@ -427,13 +461,19 @@ async function principal() {
       uf: UF,
       telefone: telefoneApresentavel(d.numero_telefone_estabelecimento),
       email: (d.endereco_email_estabelecimento || "").trim().toLowerCase() || null,
-      latitude: d.latitude_estabelecimento_decimo_grau ?? null,
-      longitude: d.longitude_estabelecimento_decimo_grau ?? null,
+      latitude: coords ? coords.lat : null,
+      longitude: coords ? coords.lon : null,
       turno: turnoApresentavel(d.descricao_turno_atendimento),
       planos: [...clinica.diretos.keys()].sort((a, b) => a.localeCompare(b, "pt-BR")),
       planosIndiretos: clinica.indiretos.size,
     };
   });
+
+  const comMapa = registros.filter((r) => r.latitude != null).length;
+  log(
+    `Coordenadas: ${comMapa}/${registros.length} utilizáveis` +
+      (corrigidas ? ` (${corrigidas} com sinal corrigido)` : "")
+  );
 
   registros.sort((a, b) => b.planos.length - a.planos.length);
 

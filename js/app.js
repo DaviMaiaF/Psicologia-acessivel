@@ -15,6 +15,10 @@
     sobreFontes: document.getElementById("sobre-fontes"),
     modal: document.getElementById("modal"),
     modalConteudo: document.getElementById("modal-conteudo"),
+    painelMapa: document.querySelector(".painel-mapa"),
+    mapa: document.getElementById("mapa"),
+    mapaLegenda: document.getElementById("mapa-legenda"),
+    alternarMapa: document.getElementById("alternar-mapa"),
   };
 
   const MESES = [
@@ -119,6 +123,10 @@
       .join("");
 
     const local = [c.bairro, c.municipio].filter(Boolean).join(" · ");
+    const linkMapa =
+      c.latitude != null
+        ? ` · <button type="button" class="link-mapa" data-cnes="${c.cnes}">ver no mapa</button>`
+        : "";
     const turno = c.turno
       ? `<span class="tag tag-modalidade">${escapar(c.turno)}</span>`
       : "";
@@ -128,7 +136,7 @@
         <div class="card-topo">
           <div>
             <h3>${escapar(c.nome)}</h3>
-            <p class="card-local">${escapar(local)}</p>
+            <p class="card-local">${escapar(local)}${linkMapa}</p>
           </div>
           <span class="contagem" title="Planos com contrato direto">
             ${c.planos.length} ${c.planos.length === 1 ? "plano" : "planos"}
@@ -159,6 +167,155 @@
     `;
   }
 
+  /* ---------------------------------------------------------------- */
+  /* Mapa                                                              */
+  /* ---------------------------------------------------------------- */
+
+  // Enquadramento inicial: o Distrito Federal inteiro.
+  const LIMITES_DF = [
+    [-16.06, -48.3],
+    [-15.5, -47.3],
+  ];
+
+  const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+  const ATRIBUICAO =
+    '© colaboradores do <a href="https://www.openstreetmap.org/copyright" ' +
+    'target="_blank" rel="noopener noreferrer">OpenStreetMap</a>';
+
+  function camadaDeTiles() {
+    return L.tileLayer(TILES, { maxZoom: 19, attribution: ATRIBUICAO });
+  }
+
+  const mapa = {
+    instancia: null,
+    camada: null,
+    marcadores: new Map(),
+    ultimoConjunto: "",
+
+    iniciar() {
+      // Sem a biblioteca (arquivo ausente, sem rede no primeiro acesso) o
+      // catálogo continua funcionando: escondemos só o mapa.
+      if (typeof L === "undefined" || !el.mapa) {
+        if (el.painelMapa) el.painelMapa.hidden = true;
+        return;
+      }
+
+      // O Leaflet deduz o caminho dos ícones a partir da URL do próprio script;
+      // como servimos a biblioteca de vendor/, apontamos explicitamente.
+      L.Icon.Default.imagePath = "vendor/leaflet/images/";
+
+      this.instancia = L.map(el.mapa, { scrollWheelZoom: false }).fitBounds(LIMITES_DF);
+      camadaDeTiles().addTo(this.instancia);
+      this.camada = L.layerGroup().addTo(this.instancia);
+
+      // O Leaflet guarda o tamanho do container no momento em que o mapa é
+      // criado. Se o layout ainda não terminou, ele fica com uma área menor
+      // que a real e carrega tiles de menos.
+      if (typeof ResizeObserver !== "undefined") {
+        new ResizeObserver(() => this.reajustar()).observe(el.mapa);
+      }
+      requestAnimationFrame(() => this.reajustar());
+    },
+
+    atualizar(lista) {
+      if (!this.instancia) return;
+
+      const comCoordenadas = lista.filter((c) => c.latitude != null);
+      const semCoordenadas = lista.length - comCoordenadas.length;
+
+      el.mapaLegenda.textContent = semCoordenadas
+        ? `${comCoordenadas.length} no mapa · ${semCoordenadas} sem localização no cadastro`
+        : `${comCoordenadas.length} ${comCoordenadas.length === 1 ? "clínica" : "clínicas"} no mapa`;
+
+      this.camada.clearLayers();
+      this.marcadores.clear();
+
+      for (const c of comCoordenadas) {
+        const marcador = L.marker([c.latitude, c.longitude]).bindPopup(
+          `<strong>${escapar(c.nome)}</strong>
+           <span class="popup-local">${escapar(c.bairro || "")}</span>
+           <span class="popup-planos">${c.planos.length} ${
+            c.planos.length === 1 ? "plano aceito" : "planos aceitos"
+          }</span>
+           <button type="button" class="popup-detalhes" data-cnes="${c.cnes}">Ver detalhes</button>`
+        );
+        this.camada.addLayer(marcador);
+        this.marcadores.set(c.cnes, marcador);
+      }
+
+      // Só reenquadra quando o conjunto de resultados muda de fato, para não
+      // puxar o mapa de volta enquanto a pessoa arrasta ou dá zoom.
+      const conjunto = comCoordenadas.map((c) => c.cnes).join(",");
+      if (conjunto !== this.ultimoConjunto) {
+        this.ultimoConjunto = conjunto;
+        if (comCoordenadas.length) {
+          this.instancia.fitBounds(
+            comCoordenadas.map((c) => [c.latitude, c.longitude]),
+            { padding: [40, 40], maxZoom: 15 }
+          );
+        } else {
+          this.instancia.fitBounds(LIMITES_DF);
+        }
+      }
+    },
+
+    focar(cnes) {
+      const marcador = this.marcadores.get(Number(cnes));
+      if (!marcador || !this.instancia) return;
+      if (el.painelMapa.classList.contains("recolhido")) alternarMapa();
+      el.painelMapa.scrollIntoView({ behavior: "smooth", block: "center" });
+      this.instancia.setView(marcador.getLatLng(), 16);
+      marcador.openPopup();
+    },
+
+    reajustar() {
+      if (this.instancia) this.instancia.invalidateSize();
+    },
+  };
+
+  /**
+   * Mapa pequeno dentro do modal. É criado ao abrir e destruído ao fechar: o
+   * Leaflet recusa inicializar duas vezes no mesmo elemento, e o conteúdo do
+   * modal é regerado a cada clínica.
+   */
+  const miniMapa = {
+    instancia: null,
+
+    mostrar(c) {
+      this.destruir();
+      const alvo = document.getElementById("mini-mapa");
+      if (!alvo || typeof L === "undefined" || c.latitude == null) return;
+
+      this.instancia = L.map(alvo, {
+        center: [c.latitude, c.longitude],
+        zoom: 16,
+        scrollWheelZoom: false,
+        zoomControl: true,
+      });
+      camadaDeTiles().addTo(this.instancia);
+      L.marker([c.latitude, c.longitude]).addTo(this.instancia);
+
+      // O modal acabou de sair de hidden; o container só tem tamanho agora.
+      requestAnimationFrame(() => this.instancia && this.instancia.invalidateSize());
+    },
+
+    destruir() {
+      if (this.instancia) {
+        this.instancia.remove();
+        this.instancia = null;
+      }
+    },
+  };
+
+  function alternarMapa() {
+    const recolhido = el.painelMapa.classList.toggle("recolhido");
+    el.alternarMapa.textContent = recolhido ? "Mostrar mapa" : "Ocultar mapa";
+    el.alternarMapa.setAttribute("aria-expanded", String(!recolhido));
+    // O Leaflet calcula o tamanho do mapa quando ele está oculto e erra;
+    // avisamos depois que o painel volta a ser visível.
+    if (!recolhido) mapa.reajustar();
+  }
+
   function renderizar() {
     const lista = filtrar();
     const planoSelecionado = el.plano.value;
@@ -171,6 +328,8 @@
       lista.length === total
         ? `Exibindo todas as ${total} clínicas`
         : `${lista.length} de ${total} clínicas encontradas`;
+
+    mapa.atualizar(lista);
   }
 
   function abrirDetalhes(cnes) {
@@ -183,11 +342,19 @@
         : "";
 
     const cep = c.cep ? ` — CEP ${escapar(c.cep.replace(/(\d{5})(\d{3})/, "$1-$2"))}` : "";
-    const mapa =
-      c.latitude != null && c.longitude != null
-        ? `<a href="https://www.google.com/maps/search/?api=1&query=${c.latitude},${c.longitude}"
-              target="_blank" rel="noopener noreferrer">Ver no mapa</a>`
-        : "";
+
+    const blocoMapa =
+      c.latitude != null
+        ? `<div class="mini-mapa-caixa">
+             <div id="mini-mapa"></div>
+             <a class="link-externo"
+                href="https://www.google.com/maps/dir/?api=1&destination=${c.latitude},${c.longitude}"
+                target="_blank" rel="noopener noreferrer">Traçar rota no Google Maps</a>
+           </div>`
+        : `<p class="nota-indireta">
+             O CNES não registra as coordenadas desta clínica, então não há mapa.
+             Use o endereço acima para localizá-la.
+           </p>`;
 
     const indiretos = c.planosIndiretos
       ? `<p class="nota-indireta">
@@ -202,13 +369,14 @@
       <h2 id="modal-titulo">${escapar(c.nome)}</h2>
       <p class="card-local">${escapar([c.endereco, c.bairro].filter(Boolean).join(" — "))}${cep}</p>
 
+      ${blocoMapa}
+
       ${linha("Razão social", escapar(c.razaoSocial))}
       ${linha("CNPJ", c.cnpj ? escapar(c.cnpj.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5")) : "")}
       ${linha("CNES", c.cnes)}
       ${linha("Telefone", c.telefone ? escapar(c.telefone) : "")}
       ${linha("E-mail", c.email ? `<a href="mailto:${escapar(c.email)}">${escapar(c.email)}</a>` : "")}
       ${linha("Atendimento", c.turno ? escapar(c.turno) : "")}
-      ${linha("Localização", mapa)}
 
       <div class="bloco">
         <p class="bloco-titulo">Planos com contrato direto</p>
@@ -225,10 +393,12 @@
       </p>
     `;
     el.modal.hidden = false;
+    miniMapa.mostrar(c);
   }
 
   function fecharModal() {
     el.modal.hidden = true;
+    miniMapa.destruir();
   }
 
   [el.busca, el.plano, el.bairro, el.turno, el.ordenacao].forEach((campo) =>
@@ -245,9 +415,20 @@
   });
 
   el.grade.addEventListener("click", (e) => {
-    const botao = e.target.closest(".btn-detalhes");
+    const detalhes = e.target.closest(".btn-detalhes");
+    if (detalhes) return abrirDetalhes(detalhes.dataset.cnes);
+
+    const noMapa = e.target.closest(".link-mapa");
+    if (noMapa) mapa.focar(noMapa.dataset.cnes);
+  });
+
+  // Os balões do Leaflet ficam fora da grade, então escutam no documento.
+  document.addEventListener("click", (e) => {
+    const botao = e.target.closest(".popup-detalhes");
     if (botao) abrirDetalhes(botao.dataset.cnes);
   });
+
+  if (el.alternarMapa) el.alternarMapa.addEventListener("click", alternarMapa);
 
   el.modal.addEventListener("click", (e) => {
     if (e.target.hasAttribute("data-fechar")) fecharModal();
@@ -258,5 +439,6 @@
   });
 
   iniciar();
+  mapa.iniciar();
   renderizar();
 })();
