@@ -4,29 +4,28 @@
   const el = {
     busca: document.getElementById("busca"),
     plano: document.getElementById("filtro-plano"),
-    cidade: document.getElementById("filtro-cidade"),
-    abordagem: document.getElementById("filtro-abordagem"),
-    modalidade: document.getElementById("filtro-modalidade"),
+    bairro: document.getElementById("filtro-bairro"),
+    turno: document.getElementById("filtro-turno"),
     ordenacao: document.getElementById("ordenacao"),
     limpar: document.getElementById("limpar"),
     grade: document.getElementById("grade"),
     contador: document.getElementById("contador"),
     vazio: document.getElementById("vazio"),
     heroStats: document.getElementById("hero-stats"),
+    sobreFontes: document.getElementById("sobre-fontes"),
     modal: document.getElementById("modal"),
     modalConteudo: document.getElementById("modal-conteudo"),
   };
 
-  const moeda = new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    maximumFractionDigits: 0,
-  });
+  const MESES = [
+    "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+    "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+  ];
 
-  function preencherSelect(select, valores, rotuloTodos) {
-    select.innerHTML =
-      `<option value="">${rotuloTodos}</option>` +
-      valores.map((v) => `<option value="${v}">${v}</option>`).join("");
+  /** "202606" -> "junho de 2026" */
+  function competenciaPorExtenso(codigo) {
+    const m = /^(\d{4})(\d{2})$/.exec(codigo || "");
+    return m ? `${MESES[Number(m[2]) - 1]} de ${m[1]}` : codigo;
   }
 
   function normalizar(texto) {
@@ -36,20 +35,32 @@
       .replace(/[\u0300-\u036f]/g, "");
   }
 
-  function iniciarFiltros() {
-    const cidades = [...new Set(CLINICAS.map((c) => `${c.cidade} — ${c.estado}`))].sort();
-    preencherSelect(el.plano, PLANOS, "Todos os planos");
-    preencherSelect(el.cidade, cidades, "Todas as cidades");
-    preencherSelect(el.abordagem, ABORDAGENS, "Todas as abordagens");
+  function escapar(texto) {
+    return String(texto).replace(
+      /[&<>"']/g,
+      (ch) =>
+        ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch])
+    );
   }
 
-  function iniciarStats() {
-    const totalPlanos = new Set(CLINICAS.flatMap((c) => c.planos)).size;
-    const totalCidades = new Set(CLINICAS.map((c) => c.cidade)).size;
+  function preencherSelect(select, valores, rotuloTodos) {
+    select.innerHTML =
+      `<option value="">${rotuloTodos}</option>` +
+      valores
+        .map((v) => `<option value="${escapar(v)}">${escapar(v)}</option>`)
+        .join("");
+  }
+
+  function iniciar() {
+    // PLANOS já vem ordenado por quantidade de clínicas que aceitam, então os
+    // convênios mais comuns no DF aparecem no topo da lista.
+    preencherSelect(el.plano, PLANOS, "Todos os planos");
+    preencherSelect(el.bairro, BAIRROS, "Todas as regiões");
+
     const stats = [
-      { valor: CLINICAS.length, rotulo: "clínicas cadastradas" },
-      { valor: totalPlanos, rotulo: "convênios mapeados" },
-      { valor: totalCidades, rotulo: "cidades atendidas" },
+      { valor: CLINICAS.length, rotulo: "clínicas no DF" },
+      { valor: PLANOS.length, rotulo: "planos mapeados" },
+      { valor: BAIRROS.length, rotulo: "regiões atendidas" },
     ];
     el.heroStats.innerHTML = stats
       .map(
@@ -57,23 +68,27 @@
           `<div class="hero-stat"><span>${s.valor}</span><small>${s.rotulo}</small></div>`
       )
       .join("");
+
+    el.sobreFontes.innerHTML =
+      `Os planos aceitos vêm do conjunto <strong>${escapar(META.fontes.planos)}</strong>, ` +
+      `competência de <strong>${competenciaPorExtenso(META.competencia)}</strong>. ` +
+      `Endereço, telefone e horário vêm do <strong>${escapar(META.fontes.estabelecimentos)}</strong>. ` +
+      `Coleta feita em ${escapar(META.geradoEm.split("-").reverse().join("/"))}.`;
   }
 
   function filtrar() {
     const termo = normalizar(el.busca.value.trim());
     const plano = el.plano.value;
-    const cidade = el.cidade.value;
-    const abordagem = el.abordagem.value;
-    const modalidade = el.modalidade.value;
+    const bairro = el.bairro.value;
+    const turno = normalizar(el.turno.value);
 
-    let lista = CLINICAS.filter((c) => {
+    const lista = CLINICAS.filter((c) => {
       if (plano && !c.planos.includes(plano)) return false;
-      if (cidade && `${c.cidade} — ${c.estado}` !== cidade) return false;
-      if (abordagem && !c.abordagens.includes(abordagem)) return false;
-      if (modalidade && !c.modalidades.includes(modalidade)) return false;
+      if (bairro && c.bairro !== bairro) return false;
+      if (turno && !normalizar(c.turno || "").includes(turno)) return false;
       if (termo) {
         const alvo = normalizar(
-          [c.nome, c.bairro, c.cidade, c.estado, c.descricao, c.planos.join(" ")].join(" ")
+          [c.nome, c.razaoSocial, c.bairro, c.endereco, c.planos.join(" ")].join(" ")
         );
         if (!alvo.includes(termo)) return false;
       }
@@ -82,10 +97,14 @@
 
     const ordem = el.ordenacao.value;
     lista.sort((a, b) => {
-      if (ordem === "preco-asc") return a.precoParticular - b.precoParticular;
-      if (ordem === "preco-desc") return b.precoParticular - a.precoParticular;
       if (ordem === "nome") return a.nome.localeCompare(b.nome, "pt-BR");
-      return b.nota - a.nota;
+      if (ordem === "bairro") {
+        return (
+          (a.bairro || "").localeCompare(b.bairro || "", "pt-BR") ||
+          a.nome.localeCompare(b.nome, "pt-BR")
+        );
+      }
+      return b.planos.length - a.planos.length || a.nome.localeCompare(b.nome, "pt-BR");
     });
 
     return lista;
@@ -95,41 +114,46 @@
     const planos = c.planos
       .map((p) => {
         const destaque = p === planoSelecionado ? " destaque" : "";
-        return `<span class="tag tag-plano${destaque}">${p}</span>`;
+        return `<span class="tag tag-plano${destaque}">${escapar(p)}</span>`;
       })
       .join("");
 
-    const modalidades = c.modalidades
-      .map((m) => `<span class="tag tag-modalidade">${m}</span>`)
-      .join("");
+    const local = [c.bairro, c.municipio].filter(Boolean).join(" · ");
+    const turno = c.turno
+      ? `<span class="tag tag-modalidade">${escapar(c.turno)}</span>`
+      : "";
 
     return `
       <article class="card">
         <div class="card-topo">
           <div>
-            <h3>${c.nome}</h3>
-            <p class="card-local">${c.bairro} · ${c.cidade}/${c.estado}</p>
+            <h3>${escapar(c.nome)}</h3>
+            <p class="card-local">${escapar(local)}</p>
           </div>
-          <span class="nota">★ ${c.nota.toFixed(1)}</span>
+          <span class="contagem" title="Planos com contrato direto">
+            ${c.planos.length} ${c.planos.length === 1 ? "plano" : "planos"}
+          </span>
         </div>
-        <p class="card-desc">${c.descricao}</p>
+
+        ${c.endereco ? `<p class="card-desc">${escapar(c.endereco)}</p>` : ""}
 
         <div class="bloco">
           <p class="bloco-titulo">Planos aceitos</p>
           <div class="tags">${planos}</div>
         </div>
 
-        <div class="bloco">
-          <p class="bloco-titulo">Modalidade</p>
-          <div class="tags">${modalidades}</div>
-        </div>
+        ${turno ? `<div class="bloco"><p class="bloco-titulo">Atendimento</p><div class="tags">${turno}</div></div>` : ""}
 
         <div class="card-rodape">
-          <div class="preco">
-            <strong>${moeda.format(c.precoParticular)}</strong>
-            <small>sessão particular</small>
+          <div class="contato">
+            ${
+              c.telefone
+                ? `<a href="tel:${escapar(c.telefone.replace(/\D/g, ""))}">${escapar(c.telefone)}</a>`
+                : `<span class="sem-dado">Telefone não informado</span>`
+            }
+            <small>CNES ${c.cnes}</small>
           </div>
-          <button class="btn-detalhes" type="button" data-id="${c.id}">Ver detalhes</button>
+          <button class="btn-detalhes" type="button" data-cnes="${c.cnes}">Ver detalhes</button>
         </div>
       </article>
     `;
@@ -149,30 +173,56 @@
         : `${lista.length} de ${total} clínicas encontradas`;
   }
 
-  function abrirDetalhes(id) {
-    const c = CLINICAS.find((x) => x.id === Number(id));
+  function abrirDetalhes(cnes) {
+    const c = CLINICAS.find((x) => x.cnes === Number(cnes));
     if (!c) return;
 
     const linha = (rotulo, valor) =>
-      `<div class="detalhe-linha"><strong>${rotulo}</strong><span>${valor}</span></div>`;
+      valor
+        ? `<div class="detalhe-linha"><strong>${rotulo}</strong><span>${valor}</span></div>`
+        : "";
+
+    const cep = c.cep ? ` — CEP ${escapar(c.cep.replace(/(\d{5})(\d{3})/, "$1-$2"))}` : "";
+    const mapa =
+      c.latitude != null && c.longitude != null
+        ? `<a href="https://www.google.com/maps/search/?api=1&query=${c.latitude},${c.longitude}"
+              target="_blank" rel="noopener noreferrer">Ver no mapa</a>`
+        : "";
+
+    const indiretos = c.planosIndiretos
+      ? `<p class="nota-indireta">
+           Esta clínica também aparece com ${c.planosIndiretos}
+           ${c.planosIndiretos === 1 ? "contrato indireto" : "contratos indiretos"}
+           (firmados através de outra operadora), que não listamos por não valerem,
+           na maioria das vezes, no atendimento ao beneficiário.
+         </p>`
+      : "";
 
     el.modalConteudo.innerHTML = `
-      <h2 id="modal-titulo">${c.nome}</h2>
-      <p class="card-local">${c.endereco} · ${c.cidade}/${c.estado}</p>
-      <p class="card-desc">${c.descricao}</p>
-      ${linha("Avaliação", `★ ${c.nota.toFixed(1)} (${c.avaliacoes} avaliações)`)}
-      ${linha("Telefone", c.telefone)}
-      ${linha("E-mail", c.email)}
-      ${linha("Modalidades", c.modalidades.join(", "))}
-      ${linha("Público", c.publico.join(", "))}
-      ${linha("Abordagens", c.abordagens.join(", "))}
-      ${linha("Particular", `${moeda.format(c.precoParticular)} por sessão`)}
+      <h2 id="modal-titulo">${escapar(c.nome)}</h2>
+      <p class="card-local">${escapar([c.endereco, c.bairro].filter(Boolean).join(" — "))}${cep}</p>
+
+      ${linha("Razão social", escapar(c.razaoSocial))}
+      ${linha("CNPJ", c.cnpj ? escapar(c.cnpj.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5")) : "")}
+      ${linha("CNES", c.cnes)}
+      ${linha("Telefone", c.telefone ? escapar(c.telefone) : "")}
+      ${linha("E-mail", c.email ? `<a href="mailto:${escapar(c.email)}">${escapar(c.email)}</a>` : "")}
+      ${linha("Atendimento", c.turno ? escapar(c.turno) : "")}
+      ${linha("Localização", mapa)}
+
       <div class="bloco">
-        <p class="bloco-titulo">Planos aceitos</p>
+        <p class="bloco-titulo">Planos com contrato direto</p>
         <div class="tags">
-          ${c.planos.map((p) => `<span class="tag tag-plano">${p}</span>`).join("")}
+          ${c.planos.map((p) => `<span class="tag tag-plano">${escapar(p)}</span>`).join("")}
         </div>
       </div>
+
+      ${indiretos}
+
+      <p class="nota-indireta">
+        Informação declarada à ANS na competência de
+        ${competenciaPorExtenso(META.competencia)}. Confirme com a operadora antes de agendar.
+      </p>
     `;
     el.modal.hidden = false;
   }
@@ -181,24 +231,22 @@
     el.modal.hidden = true;
   }
 
-  // Eventos
-  [el.busca, el.plano, el.cidade, el.abordagem, el.modalidade, el.ordenacao].forEach(
-    (campo) => campo.addEventListener("input", renderizar)
+  [el.busca, el.plano, el.bairro, el.turno, el.ordenacao].forEach((campo) =>
+    campo.addEventListener("input", renderizar)
   );
 
   el.limpar.addEventListener("click", () => {
     el.busca.value = "";
     el.plano.value = "";
-    el.cidade.value = "";
-    el.abordagem.value = "";
-    el.modalidade.value = "";
-    el.ordenacao.value = "nota";
+    el.bairro.value = "";
+    el.turno.value = "";
+    el.ordenacao.value = "planos";
     renderizar();
   });
 
   el.grade.addEventListener("click", (e) => {
     const botao = e.target.closest(".btn-detalhes");
-    if (botao) abrirDetalhes(botao.dataset.id);
+    if (botao) abrirDetalhes(botao.dataset.cnes);
   });
 
   el.modal.addEventListener("click", (e) => {
@@ -209,7 +257,6 @@
     if (e.key === "Escape") fecharModal();
   });
 
-  iniciarFiltros();
-  iniciarStats();
+  iniciar();
   renderizar();
 })();

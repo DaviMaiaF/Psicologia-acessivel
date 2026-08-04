@@ -1,46 +1,78 @@
 # PsiCatálogo
 
-Protótipo de catálogo de clínicas de psicologia e os planos de saúde aceitos por elas.
-Site estático (HTML + CSS + JavaScript puro), sem dependências e sem etapa de build.
+Catálogo de clínicas de psicologia do Distrito Federal e os planos de saúde que
+atendem em cada uma. Site estático (HTML + CSS + JavaScript puro), sem dependências
+e sem etapa de build.
 
-> **Atenção:** todos os dados são fictícios, criados apenas para validar a interface.
+Os dados são **oficiais e públicos**, montados a partir do cruzamento de duas fontes:
+
+| Fonte | O que fornece |
+|---|---|
+| ANS — *Operadoras e prestadores não hospitalares* | Quais operadoras têm contrato ativo com cada estabelecimento |
+| CNES — API de Dados Abertos do Ministério da Saúde | Endereço, bairro, telefone, e-mail, coordenadas e turno |
+
+A chave de ligação entre as duas é o **código CNES** do estabelecimento.
 
 ## Como rodar
 
-Abrir `index.html` direto no navegador já funciona. Para servir via HTTP:
+Abrir `index.html` direto no navegador funciona. Para servir via HTTP:
 
 ```bash
 python3 -m http.server 5178
 ```
 
-Depois acesse `http://localhost:5178`.
+## Como atualizar os dados
+
+```bash
+node scripts/coletar-clinicas.js DF
+```
+
+Requer Node 18 ou superior (usa `fetch` e `zlib` nativos, sem pacotes externos).
+O script regrava `js/dados-clinicas.js`, que deve ser commitado junto.
+
+Trocando a sigla no final do comando, funciona para qualquer UF — mas o
+reconhecimento de bairro (`REGIOES_DF`) é específico do Distrito Federal e
+precisaria de uma lista equivalente para outros estados.
+
+### O que o script faz
+
+1. O arquivo da ANS tem ~1 GB, mas é um zip com **um CSV por UF** e o servidor
+   aceita requisições parciais. O script lê o índice do zip e baixa só a fatia da
+   UF pedida — no caso do DF, 5,7 MB em vez de 1 GB.
+2. Descarta vínculos encerrados e planos odontológicos (não cobrem psicoterapia).
+3. Seleciona estabelecimentos cujo nome indica psicologia ou saúde mental.
+4. Mantém apenas quem tem **contrato direto** com alguma operadora.
+5. Agrupa as operadoras por marca — a mesma empresa aparece na base sob vários
+   registros e grafias.
+6. Busca endereço e telefone de cada clínica na API do CNES.
+7. Grava `js/dados-clinicas.js` com `META`, `PLANOS`, `BAIRROS` e `CLINICAS`.
 
 ## Estrutura
 
 ```
-index.html        estrutura da página
-css/styles.css    estilos
-js/data.js        dados simulados (clínicas, planos, abordagens)
-js/app.js         filtros, ordenação, renderização dos cards e modal
+index.html                  estrutura da página
+css/styles.css              estilos
+js/dados-clinicas.js        GERADO — dados das clínicas
+js/app.js                   filtros, ordenação, cards e modal
+scripts/coletar-clinicas.js coleta e cruzamento das fontes oficiais
 ```
 
-## O que já funciona
+## Limitações conhecidas
 
-- Busca por texto (nome, bairro, cidade, descrição, plano) — ignora acentos
-- Filtros por plano de saúde, cidade, abordagem e modalidade (presencial/online)
-- Ordenação por avaliação, preço e nome
-- Destaque visual do plano selecionado nos cards
-- Modal com dados completos da clínica
+São limitações das fontes, não do código — vale deixá-las visíveis na interface:
 
-## Como adicionar uma clínica
-
-Inclua um novo objeto no array `CLINICAS` em `js/data.js`, seguindo o mesmo formato dos
-existentes. Os valores usados em `planos` e `abordagens` devem existir nos arrays
-`PLANOS` e `ABORDAGENS` para aparecerem nos filtros.
+- **Nem a ANS nem o CNES registram a especialidade** do estabelecimento. A seleção
+  é feita pelo nome, então clínicas com nome neutro ficam de fora.
+- **Os dados têm alguns meses de defasagem** (a competência aparece no rodapé do site).
+- **Contrato não é o mesmo que atendimento**. Um vínculo ativo na ANS não garante
+  que a clínica esteja aceitando aquele plano hoje — daí o aviso para confirmar
+  com a operadora.
+- Contratos **indiretos** são contabilizados mas não listados como planos aceitos,
+  porque em geral não valem no atendimento ao beneficiário.
 
 ## Próximos passos possíveis
 
-- Trocar `js/data.js` por uma API/banco de dados
-- Página individual por clínica (rota própria em vez de modal)
-- Filtro por faixa de preço e por público atendido
-- Formulário de agendamento
+- Mapa usando as coordenadas que já vêm do CNES
+- Página individual por clínica, em vez de modal
+- Formulário para as próprias clínicas corrigirem ou complementarem os dados
+- Estender para outras UFs

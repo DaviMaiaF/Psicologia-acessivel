@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PsiCatálogo — Clínicas de psicologia e planos aceitos</title>
+  <title>PsiCatálogo — Clínicas de psicologia e planos aceitos no DF</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -15,16 +15,16 @@
       </a>
       <nav class="topo-nav">
         <a href="#lista">Clínicas</a>
-        <a href="#sobre">Sobre</a>
+        <a href="#sobre">Sobre os dados</a>
       </nav>
     </div>
   </header>
 
   <section class="hero">
     <div class="container">
-      <h1>Encontre clínicas de psicologia que aceitam o seu plano</h1>
+      <h1>Clínicas de psicologia do DF e os planos que elas atendem</h1>
       <p class="hero-sub">
-        Compare clínicas por cidade, convênio, abordagem e valor da consulta particular.
+        Dados oficiais da ANS e do Cadastro Nacional de Estabelecimentos de Saúde.
       </p>
       <div class="hero-stats" id="hero-stats"></div>
     </div>
@@ -34,7 +34,7 @@
     <section class="filtros" aria-label="Filtros de busca">
       <div class="campo campo-busca">
         <label for="busca">Buscar</label>
-        <input type="search" id="busca" placeholder="Nome da clínica, bairro ou cidade..." autocomplete="off" />
+        <input type="search" id="busca" placeholder="Nome da clínica, região ou plano..." autocomplete="off" />
       </div>
 
       <div class="campo">
@@ -43,31 +43,26 @@
       </div>
 
       <div class="campo">
-        <label for="filtro-cidade">Cidade</label>
-        <select id="filtro-cidade"></select>
+        <label for="filtro-bairro">Região</label>
+        <select id="filtro-bairro"></select>
       </div>
 
       <div class="campo">
-        <label for="filtro-abordagem">Abordagem</label>
-        <select id="filtro-abordagem"></select>
-      </div>
-
-      <div class="campo">
-        <label for="filtro-modalidade">Modalidade</label>
-        <select id="filtro-modalidade">
-          <option value="">Todas</option>
-          <option value="Presencial">Presencial</option>
-          <option value="Online">Online</option>
+        <label for="filtro-turno">Atende à</label>
+        <select id="filtro-turno">
+          <option value="">Qualquer horário</option>
+          <option value="manhã">Manhã</option>
+          <option value="tarde">Tarde</option>
+          <option value="noite">Noite</option>
         </select>
       </div>
 
       <div class="campo">
         <label for="ordenacao">Ordenar por</label>
         <select id="ordenacao">
-          <option value="nota">Melhor avaliadas</option>
-          <option value="preco-asc">Menor preço</option>
-          <option value="preco-desc">Maior preço</option>
+          <option value="planos">Mais planos aceitos</option>
           <option value="nome">Nome (A–Z)</option>
+          <option value="bairro">Região</option>
         </select>
       </div>
 
@@ -86,21 +81,28 @@
   </main>
 
   <section class="sobre container" id="sobre">
-    <h2>Sobre este catálogo</h2>
+    <h2>Sobre os dados</h2>
+    <p id="sobre-fontes"></p>
     <p>
-      Protótipo com <strong>dados fictícios</strong>, criado para validar a estrutura de
-      navegação e os filtros. Nenhuma das clínicas, telefones ou convênios listados é real.
-      Antes de agendar, confirme sempre a cobertura diretamente com a operadora do seu plano.
+      A lista reúne estabelecimentos do DF que têm <strong>contrato direto e vigente</strong>
+      com ao menos uma operadora e cujo nome indica atendimento em psicologia ou saúde
+      mental. Contratos indiretos — firmados através de outra operadora — não entram na
+      lista de planos, porque com frequência não valem no atendimento ao beneficiário.
+    </p>
+    <p class="alerta">
+      Nem a ANS nem o CNES registram a especialidade do estabelecimento, então a seleção
+      é feita pelo nome e pode deixar clínicas de fora. Os dados também têm alguns meses
+      de defasagem. <strong>Confirme a cobertura com a sua operadora e com a clínica
+      antes de agendar.</strong>
     </p>
   </section>
 
   <footer class="rodape">
     <div class="container">
-      <p>PsiCatálogo — protótipo de demonstração. Dados simulados.</p>
+      <p>PsiCatálogo — dados públicos da ANS e do Ministério da Saúde.</p>
     </div>
   </footer>
 
-  <!-- Modal de detalhes -->
   <div class="modal" id="modal" hidden>
     <div class="modal-fundo" data-fechar></div>
     <div class="modal-caixa" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
@@ -109,7 +111,7 @@
     </div>
   </div>
 
-  <script src="js/data.js"></script>
+  <script src="js/dados-clinicas.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
