@@ -5,6 +5,7 @@
     busca: document.getElementById("busca"),
     plano: document.getElementById("filtro-plano"),
     bairro: document.getElementById("filtro-bairro"),
+    equipe: document.getElementById("filtro-equipe"),
     turno: document.getElementById("filtro-turno"),
     ordenacao: document.getElementById("ordenacao"),
     limpar: document.getElementById("limpar"),
@@ -12,7 +13,9 @@
     contador: document.getElementById("contador"),
     vazio: document.getElementById("vazio"),
     heroStats: document.getElementById("hero-stats"),
+    avisoSimulado: document.getElementById("aviso-simulado"),
     sobreFontes: document.getElementById("sobre-fontes"),
+    sobreEquipes: document.getElementById("sobre-equipes"),
     modal: document.getElementById("modal"),
     modalConteudo: document.getElementById("modal-conteudo"),
     painelMapa: document.querySelector(".painel-mapa"),
@@ -30,6 +33,139 @@
   function competenciaPorExtenso(codigo) {
     const m = /^(\d{4})(\d{2})$/.exec(codigo || "");
     return m ? `${MESES[Number(m[2]) - 1]} de ${m[1]}` : codigo;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Avaliações do Google                                              */
+  /* ---------------------------------------------------------------- */
+
+  // O arquivo de avaliações é opcional: sem ele (ou antes da primeira coleta)
+  // o catálogo funciona igual, só não mostra nota.
+  const NOTAS = typeof AVALIACOES === "undefined" ? {} : AVALIACOES;
+  const META_NOTAS = typeof META_AVALIACOES === "undefined" ? null : META_AVALIACOES;
+
+  function avaliacaoDe(clinica) {
+    const a = NOTAS[clinica.cnes];
+    return a && typeof a.nota === "number" ? a : null;
+  }
+
+  function notaPorExtenso(nota) {
+    return nota.toLocaleString("pt-BR", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    });
+  }
+
+  /** Cinco estrelas com o preenchimento proporcional à nota (0 a 5). */
+  function estrelasHTML(nota) {
+    const porcento = Math.max(0, Math.min(100, (nota / 5) * 100)).toFixed(1);
+    return `<span class="estrelas" style="--preenchimento: ${porcento}%" aria-hidden="true">★★★★★</span>`;
+  }
+
+  const HOUVE_COLETA = Boolean(META_NOTAS && META_NOTAS.geradoEm);
+  const NOTAS_SIMULADAS = Boolean(META_NOTAS && META_NOTAS.simulado);
+
+  // No modo --demo nada vem do Google; os rótulos não podem dizer que vem.
+  const ROTULO_ORIGEM = NOTAS_SIMULADAS ? "nota simulada" : "no Google";
+
+  function notaHTML(clinica) {
+    const a = avaliacaoDe(clinica);
+    // Antes da primeira coleta nenhuma clínica tem nota; avisar isso em todos
+    // os cards seria só ruído.
+    if (!a) {
+      return HOUVE_COLETA
+        ? `<p class="sem-nota">Sem avaliações ${
+            NOTAS_SIMULADAS ? "(demonstração)" : "no Google"
+          }</p>`
+        : "";
+    }
+
+    const total = a.total
+      ? `<small>${a.total.toLocaleString("pt-BR")} ${
+          a.total === 1 ? "avaliação" : "avaliações"
+        }</small>`
+      : "";
+
+    return `
+      <p class="nota" title="${
+        NOTAS_SIMULADAS ? "Nota simulada — dados de demonstração" : "Nota média no Google"
+      }">
+        ${estrelasHTML(a.nota)}
+        <strong>${notaPorExtenso(a.nota)}</strong>
+        ${total}
+      </p>`;
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* Equipe declarada ao CNES                                          */
+  /* ---------------------------------------------------------------- */
+
+  // Como o arquivo de avaliações, o de equipes é opcional: sem ele o catálogo
+  // funciona igual, só não mostra quem atende em cada clínica.
+  const QUADROS = typeof EQUIPES === "undefined" ? {} : EQUIPES;
+  const META_QUADROS = typeof META_EQUIPES === "undefined" ? null : META_EQUIPES;
+  const LISTA_PROFISSOES = typeof PROFISSOES === "undefined" ? [] : PROFISSOES;
+  const HOUVE_COLETA_EQUIPE = Boolean(META_QUADROS && META_QUADROS.geradoEm);
+
+  const PREFIXO_PROFISSAO = "prof:";
+  const VALOR_MULTI = "multi";
+
+  const AVISO_MULTI =
+    "Psicólogo no quadro mais ao menos um entre fonoaudiólogo, terapeuta " +
+    "ocupacional, psicopedagogo, neuropsicopedagogo, neurologista ou " +
+    "psiquiatra — a composição típica de uma avaliação neuropsicológica. " +
+    "Não é confirmação de que a clínica ofereça o serviço.";
+
+  function equipeDe(clinica) {
+    const e = QUADROS[clinica.cnes];
+    return e && e.profissionais && e.profissionais.length ? e : null;
+  }
+
+  /** Quantas profissões cabem no card antes do "+N". */
+  const PROFISSOES_NO_CARD = 5;
+
+  function equipeHTML(clinica, profissaoSelecionada) {
+    const e = equipeDe(clinica);
+    if (!e) {
+      return HOUVE_COLETA_EQUIPE
+        ? `<div class="bloco">
+             <p class="bloco-titulo">Equipe</p>
+             <p class="sem-dado-bloco">Sem quadro de profissionais no CNES</p>
+           </div>`
+        : "";
+    }
+
+    // Com o filtro por profissão ligado, a profissão procurada tem que estar
+    // visível no card — senão o resultado parece não ter relação com a busca.
+    const nomes = e.profissionais.map((p) => p.profissao);
+    const ordenados = profissaoSelecionada
+      ? [profissaoSelecionada, ...nomes.filter((n) => n !== profissaoSelecionada)]
+      : nomes;
+
+    const visiveis = ordenados.slice(0, PROFISSOES_NO_CARD);
+    const restantes = ordenados.length - visiveis.length;
+
+    const tags = visiveis
+      .map(
+        (n) =>
+          `<span class="tag tag-equipe${
+            n === profissaoSelecionada ? " destaque" : ""
+          }">${escapar(n)}</span>`
+      )
+      .join("");
+
+    const selo = e.multi
+      ? `<span class="tag tag-multi" title="${escapar(AVISO_MULTI)}">Equipe multiprofissional</span>`
+      : "";
+
+    return `
+      <div class="bloco">
+        <p class="bloco-titulo">Equipe cadastrada no CNES</p>
+        <div class="tags">
+          ${selo}${tags}
+          ${restantes ? `<span class="tag tag-mais">+${restantes}</span>` : ""}
+        </div>
+      </div>`;
   }
 
   function normalizar(texto) {
@@ -55,11 +191,38 @@
         .join("");
   }
 
+  /**
+   * O filtro de equipe mistura duas coisas — um perfil de equipe e uma
+   * profissão específica —, então elas vão em grupos separados. Sem coleta de
+   * equipes o campo inteiro sai da tela.
+   */
+  function preencherSelectEquipe() {
+    if (!el.equipe) return;
+    if (!HOUVE_COLETA_EQUIPE || !LISTA_PROFISSOES.length) {
+      const campo = el.equipe.closest(".campo");
+      if (campo) campo.hidden = true;
+      return;
+    }
+
+    el.equipe.innerHTML =
+      `<option value="">Qualquer equipe</option>` +
+      `<optgroup label="Perfil">` +
+      `<option value="${VALOR_MULTI}">Equipe multiprofissional</option>` +
+      `</optgroup>` +
+      `<optgroup label="Profissional no quadro">` +
+      LISTA_PROFISSOES.map(
+        (p) =>
+          `<option value="${escapar(PREFIXO_PROFISSAO + p)}">${escapar(p)}</option>`
+      ).join("") +
+      `</optgroup>`;
+  }
+
   function iniciar() {
     // PLANOS já vem ordenado por quantidade de clínicas que aceitam, então os
     // convênios mais comuns no DF aparecem no topo da lista.
     preencherSelect(el.plano, PLANOS, "Todos os planos");
     preencherSelect(el.bairro, BAIRROS, "Todas as regiões");
+    preencherSelectEquipe();
 
     const stats = [
       { valor: CLINICAS.length, rotulo: "clínicas no DF" },
@@ -77,7 +240,32 @@
       `Os planos aceitos vêm do conjunto <strong>${escapar(META.fontes.planos)}</strong>, ` +
       `competência de <strong>${competenciaPorExtenso(META.competencia)}</strong>. ` +
       `Endereço, telefone e horário vêm do <strong>${escapar(META.fontes.estabelecimentos)}</strong>. ` +
-      `Coleta feita em ${escapar(META.geradoEm.split("-").reverse().join("/"))}.`;
+      `Coleta feita em ${escapar(META.geradoEm.split("-").reverse().join("/"))}.` +
+      (NOTAS_SIMULADAS
+        ? ` <strong>As notas exibidas são simuladas</strong> e não vêm do Google.`
+        : HOUVE_COLETA
+        ? ` As notas e o número de avaliações vêm do <strong>Google</strong>, ` +
+          `consultados em ${escapar(META_NOTAS.geradoEm.split("-").reverse().join("/"))}.`
+        : "");
+
+    if (el.sobreEquipes) {
+      el.sobreEquipes.innerHTML = HOUVE_COLETA_EQUIPE
+        ? `A equipe de cada clínica vem do <strong>quadro de profissionais do CNES</strong>, ` +
+          `consultado em ${escapar(META_QUADROS.geradoEm.split("-").reverse().join("/"))}: ` +
+          `${META_QUADROS.comEquipe} das ${META_QUADROS.consultadas} clínicas declararam ` +
+          `algum profissional de saúde. O rótulo <strong>equipe multiprofissional</strong> ` +
+          `marca as ${META_QUADROS.comMulti} que têm ${escapar(META_QUADROS.criterioMulti)} — ` +
+          `a composição de uma avaliação neuropsicológica. É a composição do quadro, ` +
+          `<strong>não</strong> uma lista de serviços: o CNES não registra o que a clínica ` +
+          `oferece nem o que está incluído em cada pacote.`
+        : "";
+    }
+
+    // Enquanto o arquivo de avaliações vier do --demo, o aviso fica no alto da
+    // página: nota inventada em catálogo de saúde não pode passar por real.
+    if (NOTAS_SIMULADAS && el.avisoSimulado) {
+      el.avisoSimulado.hidden = false;
+    }
   }
 
   function filtrar() {
@@ -85,14 +273,32 @@
     const plano = el.plano.value;
     const bairro = el.bairro.value;
     const turno = normalizar(el.turno.value);
+    const equipe = el.equipe ? el.equipe.value : "";
 
     const lista = CLINICAS.filter((c) => {
       if (plano && !c.planos.includes(plano)) return false;
       if (bairro && c.bairro !== bairro) return false;
       if (turno && !normalizar(c.turno || "").includes(turno)) return false;
+
+      const quadro = equipe || termo ? equipeDe(c) : null; // só custa se for usado
+      if (equipe) {
+        // Quem não declarou ninguém ao CNES não entra no filtro de equipe:
+        // ausência de cadastro não é o mesmo que ausência do profissional,
+        // mas afirmar que tem seria pior.
+        if (!quadro) return false;
+        if (equipe === VALOR_MULTI && !quadro.multi) return false;
+        if (equipe.startsWith(PREFIXO_PROFISSAO)) {
+          const procurada = equipe.slice(PREFIXO_PROFISSAO.length);
+          if (!quadro.profissionais.some((p) => p.profissao === procurada)) return false;
+        }
+      }
+
       if (termo) {
+        const profissoes = quadro
+          ? quadro.profissionais.map((p) => p.profissao).join(" ")
+          : "";
         const alvo = normalizar(
-          [c.nome, c.razaoSocial, c.bairro, c.endereco, c.planos.join(" ")].join(" ")
+          [c.nome, c.razaoSocial, c.bairro, c.endereco, c.planos.join(" "), profissoes].join(" ")
         );
         if (!alvo.includes(termo)) return false;
       }
@@ -102,6 +308,17 @@
     const ordem = el.ordenacao.value;
     lista.sort((a, b) => {
       if (ordem === "nome") return a.nome.localeCompare(b.nome, "pt-BR");
+      if (ordem === "nota") {
+        const na = avaliacaoDe(a);
+        const nb = avaliacaoDe(b);
+        // Quem não tem nota vai para o fim: ausência de avaliação não é nota
+        // baixa, mas também não pode disputar o topo da lista.
+        if (!na && !nb) return a.nome.localeCompare(b.nome, "pt-BR");
+        if (!na) return 1;
+        if (!nb) return -1;
+        return nb.nota - na.nota || nb.total - na.total ||
+          a.nome.localeCompare(b.nome, "pt-BR");
+      }
       if (ordem === "bairro") {
         return (
           (a.bairro || "").localeCompare(b.bairro || "", "pt-BR") ||
@@ -114,7 +331,7 @@
     return lista;
   }
 
-  function cardHTML(c, planoSelecionado) {
+  function cardHTML(c, planoSelecionado, profissaoSelecionada) {
     const planos = c.planos
       .map((p) => {
         const destaque = p === planoSelecionado ? " destaque" : "";
@@ -137,6 +354,7 @@
           <div>
             <h3>${escapar(c.nome)}</h3>
             <p class="card-local">${escapar(local)}${linkMapa}</p>
+            ${notaHTML(c)}
           </div>
           <span class="contagem" title="Planos com contrato direto">
             ${c.planos.length} ${c.planos.length === 1 ? "plano" : "planos"}
@@ -149,6 +367,8 @@
           <p class="bloco-titulo">Planos aceitos</p>
           <div class="tags">${planos}</div>
         </div>
+
+        ${equipeHTML(c, profissaoSelecionada)}
 
         ${turno ? `<div class="bloco"><p class="bloco-titulo">Atendimento</p><div class="tags">${turno}</div></div>` : ""}
 
@@ -319,8 +539,14 @@
   function renderizar() {
     const lista = filtrar();
     const planoSelecionado = el.plano.value;
+    const equipeSelecionada = el.equipe ? el.equipe.value : "";
+    const profissaoSelecionada = equipeSelecionada.startsWith(PREFIXO_PROFISSAO)
+      ? equipeSelecionada.slice(PREFIXO_PROFISSAO.length)
+      : "";
 
-    el.grade.innerHTML = lista.map((c) => cardHTML(c, planoSelecionado)).join("");
+    el.grade.innerHTML = lista
+      .map((c) => cardHTML(c, planoSelecionado, profissaoSelecionada))
+      .join("");
     el.vazio.hidden = lista.length > 0;
 
     const total = CLINICAS.length;
@@ -365,9 +591,67 @@
          </p>`
       : "";
 
+    const a = avaliacaoDe(c);
+    const blocoNota = a
+      ? `<div class="nota-caixa">
+           ${estrelasHTML(a.nota)}
+           <strong>${notaPorExtenso(a.nota)}</strong>
+           <span>${ROTULO_ORIGEM}${
+             a.total
+               ? ` · ${a.total.toLocaleString("pt-BR")} ${
+                   a.total === 1 ? "avaliação" : "avaliações"
+                 }`
+               : ""
+           }</span>
+           ${
+             a.url
+               ? `<a class="link-externo" href="${escapar(a.url)}"
+                     target="_blank" rel="noopener noreferrer">Ver no Google Maps</a>`
+               : ""
+           }
+         </div>`
+      : HOUVE_COLETA
+      ? `<p class="sem-nota sem-nota-modal">Sem avaliações ${
+          NOTAS_SIMULADAS ? "nesta demonstração" : "do Google"
+        } para esta clínica.</p>`
+      : "";
+
+    const quadro = equipeDe(c);
+    const blocoEquipe = quadro
+      ? `<div class="bloco">
+           <p class="bloco-titulo">Equipe cadastrada no CNES</p>
+           ${
+             quadro.multi
+               ? `<p class="selo-multi">Equipe multiprofissional</p>`
+               : ""
+           }
+           <ul class="lista-equipe">
+             ${quadro.profissionais
+               .map(
+                 (p) =>
+                   `<li><span>${escapar(p.profissao)}</span><small>${p.quantidade}</small></li>`
+               )
+               .join("")}
+           </ul>
+           <p class="nota-indireta">
+             São os profissionais que a clínica declarou ao CNES, com o número de
+             pessoas em cada profissão. O cadastro não diz quais serviços são
+             oferecidos nem o que entra em cada pacote de avaliação: pergunte à
+             clínica o que a avaliação inclui e quem participa.
+           </p>
+         </div>`
+      : HOUVE_COLETA_EQUIPE
+      ? `<p class="nota-indireta">
+           Esta clínica não tem quadro de profissionais no cadastro do CNES — o que
+           não significa que não tenha equipe. Pergunte diretamente a ela.
+         </p>`
+      : "";
+
     el.modalConteudo.innerHTML = `
       <h2 id="modal-titulo">${escapar(c.nome)}</h2>
       <p class="card-local">${escapar([c.endereco, c.bairro].filter(Boolean).join(" — "))}${cep}</p>
+
+      ${blocoNota}
 
       ${blocoMapa}
 
@@ -385,6 +669,8 @@
         </div>
       </div>
 
+      ${blocoEquipe}
+
       ${indiretos}
 
       <p class="nota-indireta">
@@ -401,14 +687,15 @@
     miniMapa.destruir();
   }
 
-  [el.busca, el.plano, el.bairro, el.turno, el.ordenacao].forEach((campo) =>
-    campo.addEventListener("input", renderizar)
-  );
+  [el.busca, el.plano, el.bairro, el.equipe, el.turno, el.ordenacao]
+    .filter(Boolean)
+    .forEach((campo) => campo.addEventListener("input", renderizar));
 
   el.limpar.addEventListener("click", () => {
     el.busca.value = "";
     el.plano.value = "";
     el.bairro.value = "";
+    if (el.equipe) el.equipe.value = "";
     el.turno.value = "";
     el.ordenacao.value = "planos";
     renderizar();

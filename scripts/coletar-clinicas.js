@@ -449,6 +449,11 @@ async function principal() {
 
     return {
       cnes: Number(clinica.cnes),
+      // Município + CNES. É por esse código que a consulta pública do CNES
+      // indexa o quadro de profissionais (ver coletar-equipes.js).
+      codigoEstabelecimento: d.codigo_estabelecimento_saude
+        ? String(d.codigo_estabelecimento_saude)
+        : null,
       nome,
       razaoSocial,
       cnpj: clinica.cnpj || null,

@@ -9,3 +9,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Notas do Google — coletadas localmente (os termos não permitem guardar por mais de 30 dias)
+js/dados-avaliacoes.js

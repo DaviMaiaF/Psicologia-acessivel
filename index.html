@@ -12,7 +12,7 @@
     <div class="container topo-conteudo">
       <a class="marca" href="#">
         <span class="marca-icone">✦</span>
-        <span>Psi<strong>Catálogo</strong></span>
+        <span>Psi<strong>logos</strong></span>
       </a>
       <nav class="topo-nav">
         <a href="#lista">Clínicas</a>
@@ -32,6 +32,12 @@
   </section>
 
   <main class="container" id="lista">
+    <p class="alerta aviso-simulado" id="aviso-simulado" hidden>
+      <strong>Dados de demonstração:</strong> as notas e as avaliações mostradas
+      nesta página foram geradas para testar a interface e <strong>não são as do
+      Google</strong>. Não use como referência para escolher uma clínica.
+    </p>
+
     <section class="filtros" aria-label="Filtros de busca">
       <div class="campo campo-busca">
         <label for="busca">Buscar</label>
@@ -49,6 +55,11 @@
       </div>
 
       <div class="campo">
+        <label for="filtro-equipe">Equipe</label>
+        <select id="filtro-equipe"></select>
+      </div>
+
+      <div class="campo">
         <label for="filtro-turno">Atende à</label>
         <select id="filtro-turno">
           <option value="">Qualquer horário</option>
@@ -62,6 +73,7 @@
         <label for="ordenacao">Ordenar por</label>
         <select id="ordenacao">
           <option value="planos">Mais planos aceitos</option>
+          <option value="nota">Melhor avaliadas no Google</option>
           <option value="nome">Nome (A–Z)</option>
           <option value="bairro">Região</option>
         </select>
@@ -102,11 +114,13 @@
       mental. Contratos indiretos — firmados através de outra operadora — não entram na
       lista de planos, porque com frequência não valem no atendimento ao beneficiário.
     </p>
+    <p id="sobre-equipes"></p>
     <p class="alerta">
-      Nem a ANS nem o CNES registram a especialidade do estabelecimento, então a seleção
-      é feita pelo nome e pode deixar clínicas de fora. Os dados também têm alguns meses
-      de defasagem. <strong>Confirme a cobertura com a sua operadora e com a clínica
-      antes de agendar.</strong>
+      Nem a ANS nem o CNES registram a especialidade do estabelecimento nem os serviços
+      que ela vende, então a seleção é feita pelo nome e pode deixar clínicas de fora.
+      Os dados também têm alguns meses de defasagem. <strong>Confirme a cobertura e o
+      que está incluído no atendimento com a sua operadora e com a clínica antes de
+      agendar.</strong>
     </p>
   </section>
 
@@ -126,6 +140,8 @@
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="js/dados-clinicas.js"></script>
+  <script src="js/dados-avaliacoes.js"></script>
+  <script src="js/dados-equipes.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

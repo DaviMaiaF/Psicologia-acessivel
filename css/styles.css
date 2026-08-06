@@ -141,6 +141,10 @@ body {
 
 .campo { display: flex; flex-direction: column; gap: 0.35rem; }
 
+/* `display: flex` ganha de `hidden`; sem isto o campo de equipe continuaria
+   na tela quando não houvesse coleta. */
+.campo[hidden] { display: none; }
+
 .campo label {
   font-size: 0.78rem;
   font-weight: 600;
@@ -345,6 +349,72 @@ body {
   font-size: 0.88rem;
 }
 
+/* Nota do Google */
+.nota {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.3rem 0 0;
+  font-size: 0.88rem;
+  color: var(--texto);
+}
+
+.nota strong { font-weight: 700; }
+
+.nota small { color: var(--texto-suave); font-size: 0.8rem; }
+
+.sem-nota {
+  margin: 0.3rem 0 0;
+  font-size: 0.8rem;
+  color: var(--texto-suave);
+  font-style: italic;
+}
+
+/*
+ * Cinco estrelas cinzas com uma cópia dourada por cima, recortada na largura
+ * da nota — assim 4,4 mostra a quinta estrela preenchida pela metade.
+ */
+.estrelas {
+  position: relative;
+  display: inline-block;
+  color: #ded7cb;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.estrelas::before {
+  content: "★★★★★";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--preenchimento, 0%);
+  overflow: hidden;
+  color: #e8a33d;
+  letter-spacing: inherit;
+}
+
+.nota-caixa {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.9rem 0 0.2rem;
+  padding: 0.7rem 0.85rem;
+  background: #fdf8ef;
+  border: 1px solid #f0e2c8;
+  border-radius: 9px;
+  font-size: 0.92rem;
+}
+
+.nota-caixa strong { font-size: 1.05rem; }
+
+.nota-caixa span { color: var(--texto-suave); font-size: 0.86rem; }
+
+.nota-caixa .link-externo { margin: 0 0 0 auto; font-size: 0.84rem; }
+
+.sem-nota-modal { margin: 0.9rem 0 0.2rem; }
+
 .contagem {
   display: inline-flex;
   align-items: center;
@@ -410,6 +480,82 @@ body {
   color: var(--azul-escuro);
 }
 
+.tag-equipe {
+  background: #f2eef8;
+  border-color: #ded3ee;
+  color: #5b4a7d;
+}
+
+.tag-equipe.destaque {
+  background: #5b4a7d;
+  border-color: #5b4a7d;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* Marca a composição do quadro, não um serviço oferecido — daí o title
+   explicando o critério em vez de um rótulo mais categórico. */
+.tag-multi {
+  background: #fdf4e3;
+  border-color: #f0dfbd;
+  color: #8a6414;
+  font-weight: 600;
+  cursor: help;
+}
+
+.tag-mais {
+  background: transparent;
+  border-style: dashed;
+}
+
+.sem-dado-bloco {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--texto-suave);
+  font-style: italic;
+}
+
+.selo-multi {
+  display: inline-block;
+  margin: 0 0 0.5rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: #fdf4e3;
+  border: 1px solid #f0dfbd;
+  color: #8a6414;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.lista-equipe {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.lista-equipe li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.92rem;
+}
+
+/* A linha pontilhada liga a profissão à contagem sem precisar de tabela. */
+.lista-equipe li::after {
+  content: "";
+  order: 1;
+  flex: 1;
+  border-bottom: 1px dotted var(--borda);
+}
+
+.lista-equipe small {
+  order: 2;
+  color: var(--texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
 .card-rodape {
   margin-top: auto;
   padding-top: 1.1rem;
@@ -462,6 +608,16 @@ body {
 }
 
 .sobre p + p { margin-top: 1rem; }
+
+/* Faixa de aviso quando as notas vêm do modo --demo */
+.aviso-simulado {
+  margin: 1.5rem 0 -0.5rem;
+  background: #fdecec;
+  border-left-color: #c9503f;
+  color: #7d2d22;
+}
+
+.aviso-simulado[hidden] { display: none; }
 
 .btn-detalhes {
   font: inherit;
